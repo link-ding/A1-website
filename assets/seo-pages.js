@@ -81,6 +81,20 @@ if(pricingPage){
     .catch(error=>console.error('Could not update pricing:',error));
 }
 
+const tutorFirstName=name=>String(name||'').replace(/^Dr\s+/i,'').trim().split(/\s+/)[0];
+function buildTutorSlugs(tutors){
+  const used=new Set();
+  const slugs=new Map();
+  for(const tutor of tutors){
+    let slug=tutorFirstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    if(!slug||used.has(slug))slug=String(tutor.id);
+    used.add(slug);
+    slugs.set(tutor.id,slug);
+  }
+  return slugs;
+}
+const tutorsPath=pageLanguage==='zh'?'/zh/tutors/':'/tutors/';
+
 const tutorDirectory=document.querySelector('.directory');
 if(tutorDirectory){
   fetch('/api/content',{cache:'no-store'})
@@ -88,11 +102,44 @@ if(tutorDirectory){
     .then(content=>{
       const esc=value=>String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
       const zh=pageLanguage==='zh';
+      const slugs=buildTutorSlugs(content.tutors);
       tutorDirectory.innerHTML=content.tutors.filter(tutor=>!tutor.hidden).map(tutor=>{
         const p=tutor[pageLanguage];
         const name=esc(String(p.name||'').replace(/^Dr\s+/i,'').trim().split(/\s+/)[0]);
-        return `<article class="profile-card" id="${esc(tutor.id)}"><p class="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h2>${name}</h2><p class="profile-subject"><strong>${zh?'授课科目：':'Teaches:'}</strong> ${esc(p.subject)}</p><p>${esc(p.hook)}</p><details><summary>${zh?'查看完整简介':'View full profile'}</summary><h3>${zh?'学历与教学经验':'Qualifications and experience'}</h3><p>${esc(p.qual)}</p><p>${esc(p.bio)}</p><h3>${zh?'部分教学成果':'Selected teaching information'}</h3><p>${esc(p.result)}</p><p><strong>${zh?'授课形式与当前时间：':'Format and current availability:'}</strong> ${zh?'请在咨询时向 Academy One 确认。':'confirm with Academy One when enquiring.'}</p></details><a class="text-link" href="/contact/">${zh?'咨询':'Ask about'} ${name} →</a></article>`;
+        return `<article class="profile-card" id="${esc(tutor.id)}"><p class="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h2>${name}</h2><p class="profile-subject"><strong>${zh?'授课科目：':'Teaches:'}</strong> ${esc(p.subject)}</p><p>${esc(p.hook)}</p><p class="profile-links"><a class="text-link" href="${tutorsPath}${esc(slugs.get(tutor.id))}/">${zh?'查看完整简介':'View full profile'} →</a><a class="text-link" href="/contact/">${zh?'咨询':'Ask about'} ${name} →</a></p></article>`;
       }).join('');
     })
     .catch(error=>console.error('Could not update tutors:',error));
+}
+
+const tutorProfile=document.querySelector('.tutor-profile');
+if(tutorProfile){
+  const isTemplate=tutorProfile.hasAttribute('data-tutor-template');
+  const requestedSlug=decodeURIComponent(location.pathname.replace(/\/+$/,'').split('/').pop()||'').toLowerCase();
+  const setField=(field,value)=>document.querySelectorAll(`[data-field="${field}"]`).forEach(element=>{element.textContent=value;});
+  fetch('/api/content',{cache:'no-store'})
+    .then(response=>{if(!response.ok)throw new Error('Could not load current tutor profile.');return response.json();})
+    .then(content=>{
+      const slugs=buildTutorSlugs(content.tutors);
+      const id=tutorProfile.dataset.tutorId;
+      const tutor=content.tutors.find(candidate=>id?candidate.id===id:slugs.get(candidate.id)===requestedSlug);
+      if(!tutor||tutor.hidden){
+        if(!isTemplate){location.replace(tutorsPath);return;}
+        setField('name',pageLanguage==='zh'?'未找到该导师':'Tutor not found');
+        setField('hook',pageLanguage==='zh'?'该导师简介目前未公开。请浏览全部导师或直接联系我们。':'This tutor profile is not currently available. Browse all tutors or contact us for a recommendation.');
+        tutorProfile.hidden=true;
+        return;
+      }
+      const p=tutor[pageLanguage];
+      const name=tutorFirstName(p.name);
+      setField('name',name);
+      setField('eyebrow',`${p.role} · ${p.tag||tutor.group}`);
+      ['hook','subject','qual','bio','result'].forEach(field=>setField(field,p[field]||''));
+      if(isTemplate){
+        document.title=`${name} | Academy One`;
+        const switcher=document.querySelector('.language-switch');
+        if(switcher)switcher.href=`${pageLanguage==='zh'?'/tutors/':'/zh/tutors/'}${slugs.get(tutor.id)}/`;
+      }
+    })
+    .catch(error=>console.error('Could not update tutor profile:',error));
 }

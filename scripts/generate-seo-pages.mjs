@@ -97,7 +97,7 @@ function tutorDirectoryHtml(){
   const cards=tutors.map(tutor=>{
     const p=tutor.en;
     const displayName=firstName(p.name);
-    return `<article class="profile-card" id="${esc(tutor.id)}"><p class="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h2>${esc(displayName)}</h2><p class="profile-subject"><strong>Teaches:</strong> ${esc(p.subject)}</p><p>${esc(p.hook)}</p><details><summary>View full profile</summary><h3>Qualifications and experience</h3><p>${esc(p.qual)}</p><p>${esc(p.bio)}</p><h3>Selected teaching information</h3><p>${esc(p.result)}</p><p><strong>Format and current availability:</strong> confirm with Academy One when enquiring.</p></details><a class="text-link" href="/contact/">Ask about ${esc(displayName)} →</a></article>`;
+    return `<article class="profile-card" id="${esc(tutor.id)}"><p class="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h2>${esc(displayName)}</h2><p class="profile-subject"><strong>Teaches:</strong> ${esc(p.subject)}</p><p>${esc(p.hook)}</p><p class="profile-links"><a class="text-link" href="/tutors/${esc(tutorSlugs.get(tutor.id))}/">View full profile →</a><a class="text-link" href="/contact/">Ask about ${esc(displayName)} →</a></p></article>`;
   }).join('');
   return standaloneHtml({slug:'tutors',title:'Tutors in Chatswood and Online',meta:'Meet Academy One English, Mathematics and Science tutors. Review subjects, qualifications and teaching experience before enquiring.',h1:'Meet the Academy One tutors.',lede:'Browse the verified public profile information currently available. Course fit, format and availability are confirmed when you enquire.',body:`<section class="directory section-wide">${cards}</section>`});
 }
@@ -116,6 +116,42 @@ function careersHtml(){
   return standaloneHtml({slug:'careers',title:'Tutor Careers at Academy One',meta:'Apply for part-time English and Mathematics tutoring roles at Academy One in Chatswood.',h1:'Help students understand, practise and progress.',lede:'Academy One recruits part-time English and Mathematics tutors for after-school and weekend teaching in Chatswood and online.',body:`<section class="section-wide contact-grid"><article><h2>English tutors</h2><p>Teach school English with clear explanations, useful feedback and course-appropriate guidance.</p></article><article><h2>Mathematics tutors</h2><p>Teach methods from first principles and help students apply them accurately under assessment conditions.</p></article><article><h2>How to apply</h2><p>Email your CV, subjects, year levels, availability and preferred format. All roles require a current NSW Working With Children Check.</p><a class="button" href="mailto:operations@academyone.com.au?subject=Tutor%20application">Email an application</a></article></section>`});
 }
 
+function buildTutorSlugs(tutors){
+  const used=new Set();
+  const slugs=new Map();
+  for(const tutor of tutors){
+    let slug=firstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    if(!slug||used.has(slug))slug=String(tutor.id);
+    used.add(slug);
+    slugs.set(tutor.id,slug);
+  }
+  return slugs;
+}
+const tutorSlugs=buildTutorSlugs(managedContent.tutors);
+const visibleTutors=managedContent.tutors.filter(tutor=>!tutor.hidden);
+
+function tutorProfileHtml(tutor){
+  const p=tutor.en;
+  const name=firstName(p.name);
+  const slug=tutorSlugs.get(tutor.id);
+  const canonical=`https://academyone.com.au/tutors/${slug}/`;
+  const chinese=`https://academyone.com.au/zh/tutors/${slug}/`;
+  const title=`${name} – ${p.tag||'Academy One'} Tutor in Chatswood`;
+  const meta=`${name} is an Academy One ${p.role.toLowerCase()} teaching ${p.subjectShort||p.subject}. ${p.qual}.`.slice(0,300);
+  const schema=[
+    {'@context':'https://schema.org','@type':'ProfilePage',name:title,url:canonical,description:meta,mainEntity:{'@type':'Person',name,jobTitle:p.role,description:p.hook,knowsAbout:p.subject,worksFor:{'@type':'EducationalOrganization',name:'Academy One Private Tuition',url:'https://academyone.com.au/'}}},
+    {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:'https://academyone.com.au/'},{'@type':'ListItem',position:2,name:'Tutors',item:'https://academyone.com.au/tutors/'},{'@type':'ListItem',position:3,name,item:canonical}]}
+  ];
+  const related=visibleTutors.filter(other=>other.id!==tutor.id&&other.group===tutor.group).slice(0,3);
+  const relatedHtml=related.map(other=>`<article class="level"><p class="eyebrow">${esc(other.en.role)}</p><h3>${esc(firstName(other.en.name))}</h3><p><strong>${esc(other.en.qual)}</strong><br>${esc(other.en.hook)}</p><a class="text-link" href="/tutors/${esc(tutorSlugs.get(other.id))}/">View profile →</a></article>`).join('');
+  const body=`<section class="tutor-profile section-wide" data-tutor-id="${esc(tutor.id)}"><aside class="tutor-profile-facts"><dl><div><dt>Teaches</dt><dd data-field="subject">${esc(p.subject)}</dd></div><div><dt>Qualifications</dt><dd data-field="qual">${esc(p.qual)}</dd></div><div><dt>Lesson format</dt><dd>One-on-one or small group, in Chatswood or online. Current availability is confirmed when you enquire.</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>Ask about <span data-field="name">${esc(name)}</span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">Register a student →</a></div></aside><div class="tutor-profile-body"><h2>Background and teaching approach</h2><p data-field="bio">${esc(p.bio)}</p><h2>Selected teaching results</h2><p data-field="result">${esc(p.result)}</p></div></section>${related.length?`<section class="tutor-related section-wide"><h2>Other ${{english:'English ',maths:'Mathematics ',humanities:'Humanities '}[tutor.group]||''}tutors</h2><div class="levels">${relatedHtml}</div></section>`:''}<p class="tutor-back section-wide"><a class="text-link" href="/tutors/">← All tutors</a></p>`;
+  return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | Academy One</title><meta name="description" content="${esc(meta)}"><link rel="canonical" href="${canonical}"><link rel="alternate" hreflang="en-AU" href="${canonical}"><link rel="alternate" hreflang="zh-Hans-AU" href="${chinese}"><link rel="alternate" hreflang="x-default" href="${canonical}"><meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)} | Academy One"><meta property="og:description" content="${esc(meta)}"><meta property="og:url" content="${canonical}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Figtree:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body>${nav().replace('<a class="language-switch" href="/" data-language="zh" lang="zh-Hans">中文</a>',`<a class="language-switch" href="/zh/tutors/${slug}/" data-language="zh" lang="zh-Hans">中文</a>`)}<main><div class="breadcrumbs"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/tutors/">Tutors</a> <span aria-hidden="true">/</span> <span data-field="name">${esc(name)}</span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h1 data-field="name">${esc(name)}</h1><p data-field="hook">${esc(p.hook)}</p></section>${body}</main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
+}
+
+function tutorProfileTemplateHtml(){
+  return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutor profile | Academy One</title><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Figtree:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"></head><body>${nav()}<main><div class="breadcrumbs"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/tutors/">Tutors</a> <span aria-hidden="true">/</span> <span data-field="name"></span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow"></p><h1 data-field="name">Loading tutor profile…</h1><p data-field="hook"></p></section><section class="tutor-profile section-wide" data-tutor-template><aside class="tutor-profile-facts"><dl><div><dt>Teaches</dt><dd data-field="subject"></dd></div><div><dt>Qualifications</dt><dd data-field="qual"></dd></div><div><dt>Lesson format</dt><dd>One-on-one or small group, in Chatswood or online. Current availability is confirmed when you enquire.</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>Ask about <span data-field="name"></span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">Register a student →</a></div></aside><div class="tutor-profile-body"><h2>Background and teaching approach</h2><p data-field="bio"></p><h2>Selected teaching results</h2><p data-field="result"></p></div></section><p class="tutor-back section-wide"><a class="text-link" href="/tutors/">← All tutors</a></p></main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
+}
+
 function withContactPageCta(html){
   return html.replace(/href="mailto:operations@academyone\.com\.au\?subject=[^"]+">Contact Academy One<\/a>/,'href="/contact/">Contact Academy One</a>');
 }
@@ -127,7 +163,7 @@ function withSubjectTutors(html,page){
   const tutors=managedContent.tutors.filter(tutor=>!tutor.hidden&&patterns[subject].test(tutor.en.subject)).slice(0,3);
   const profiles=tutors.length?tutors.map(tutor=>{
     const profile=tutor.en;
-    return `<article class="level"><p class="eyebrow">${esc(profile.role)}</p><h3>${esc(firstName(profile.name))}</h3><p><strong>${esc(profile.qual)}</strong><br>${esc(profile.hook)}</p><a class="text-link" href="/tutors/#${esc(tutor.id)}">View full profile →</a></article>`;
+    return `<article class="level"><p class="eyebrow">${esc(profile.role)}</p><h3>${esc(firstName(profile.name))}</h3><p><strong>${esc(profile.qual)}</strong><br>${esc(profile.hook)}</p><a class="text-link" href="/tutors/${esc(tutorSlugs.get(tutor.id))}/">View full profile →</a></article>`;
   }).join(''):`<article class="level"><h3>Find the right tutor</h3><p>Tell us the student’s year, course and current goals. We’ll confirm the most suitable available tutor.</p><a class="text-link" href="/tutors/">Browse all tutor profiles →</a></article>`;
   const section=`<section class="section reveal" id="our-tutors"><div class="section-grid"><div><p class="eyebrow">Our tutors</p><h2>Meet tutors who teach this subject.</h2><p class="section-intro">Course fit, lesson format and current availability are confirmed when you enquire.</p></div><div class="levels">${profiles}</div></div></section>`;
   return html.replace('<section class="section reveal"><div class="section-grid"><div><p class="eyebrow">Common questions</p>',`${section}<section class="section reveal"><div class="section-grid"><div><p class="eyebrow">Common questions</p>`);
@@ -137,9 +173,12 @@ for(const p of pages){const dir=path.join(root,p.slug);await mkdir(dir,{recursiv
 
 const standalonePages=[['tutors',tutorDirectoryHtml()],['pricing',pricingHtml()],['contact',contactHtml()],['careers',careersHtml()]];
 for(const [slug,html] of standalonePages){const dir=path.join(root,slug);await mkdir(dir,{recursive:true});await writeFile(path.join(dir,'index.html'),withLocalizedAlternates(html,slug));}
+for(const tutor of visibleTutors){const dir=path.join(root,'tutors',tutorSlugs.get(tutor.id));await mkdir(dir,{recursive:true});await writeFile(path.join(dir,'index.html'),tutorProfileHtml(tutor));}
+await mkdir(path.join(root,'tutors/profile'),{recursive:true});await writeFile(path.join(root,'tutors/profile/index.html'),tutorProfileTemplateHtml());
+const tutorProfileSlugs=visibleTutors.flatMap(tutor=>[`tutors/${tutorSlugs.get(tutor.id)}`,`zh/tutors/${tutorSlugs.get(tutor.id)}`]);
 
 const chinesePages=['resources/atar-calculator',...pages.filter(p=>p.slug.startsWith('resources/')||localizedPageSlugs.has(p.slug)).map(p=>p.slug),...standalonePages.map(([slug])=>slug).filter(slug=>localizedPageSlugs.has(slug))].map(slug=>`zh/${slug}`);
-const sitemapUrls=['','resources/atar-calculator',...chinesePages,...standalonePages.map(([slug])=>slug),...pages.map(p=>p.slug)].map(slug=>`  <url><loc>https://academyone.com.au/${slug}${slug?'/':''}</loc></url>`).join('\n');
+const sitemapUrls=['','resources/atar-calculator',...chinesePages,...standalonePages.map(([slug])=>slug),...tutorProfileSlugs,...pages.map(p=>p.slug)].map(slug=>`  <url><loc>https://academyone.com.au/${slug}${slug?'/':''}</loc></url>`).join('\n');
 await writeFile(path.join(root,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls}\n</urlset>\n`);
 await writeFile(path.join(root,'robots.txt'),`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: https://academyone.com.au/sitemap.xml\n`);
 console.log(`Generated ${pages.length+standalonePages.length} SEO pages.`);

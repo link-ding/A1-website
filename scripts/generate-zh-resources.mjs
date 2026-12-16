@@ -41,11 +41,48 @@ function standaloneHtml({slug,title,meta,h1,lede,body}){
   return `<!doctype html><html lang="zh-Hans-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | Academy One</title><meta name="description" content="${esc(meta)}"><link rel="canonical" href="${canonical}"><link rel="alternate" hreflang="en-AU" href="${english}"><link rel="alternate" hreflang="zh-Hans-AU" href="${canonical}"><link rel="alternate" hreflang="x-default" href="${english}"><meta property="og:type" content="website"><meta property="og:locale" content="zh_AU"><meta property="og:locale:alternate" content="en_AU"><meta property="og:title" content="${esc(title)} | Academy One"><meta property="og:description" content="${esc(meta)}"><meta property="og:url" content="${canonical}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body>${nav(slug)}<main><div class="breadcrumbs"><a href="/">首页</a> <span aria-hidden="true">/</span> ${esc(title)}</div><section class="page-intro"><p class="eyebrow">Academy One · Chatswood</p><h1>${esc(h1)}</h1>${lede?`<p>${esc(lede)}</p>`:''}</section>${body}</main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
 }
 
+function buildTutorSlugs(tutors){
+  const used=new Set();
+  const slugs=new Map();
+  for(const tutor of tutors){
+    let slug=firstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    if(!slug||used.has(slug))slug=String(tutor.id);
+    used.add(slug);
+    slugs.set(tutor.id,slug);
+  }
+  return slugs;
+}
+const tutorSlugs=buildTutorSlugs(managedContent.tutors);
+const visibleTutors=managedContent.tutors.filter(tutor=>!tutor.hidden);
+
+function tutorProfileHtml(tutor){
+  const p=tutor.zh;
+  const name=firstName(p.name);
+  const slug=tutorSlugs.get(tutor.id);
+  const english=`https://academyone.com.au/tutors/${slug}/`;
+  const canonical=`https://academyone.com.au/zh/tutors/${slug}/`;
+  const title=`${name}｜${p.tag||'Academy One'}导师`;
+  const meta=`${name}：Academy One ${p.role}，教授 ${p.subjectShort||p.subject}。${p.qual}。`.slice(0,200);
+  const schema=[
+    {'@context':'https://schema.org','@type':'ProfilePage',inLanguage:'zh-Hans-AU',name:title,url:canonical,description:meta,mainEntity:{'@type':'Person',name,jobTitle:p.role,description:p.hook,knowsAbout:p.subject,worksFor:{'@type':'EducationalOrganization',name:'Academy One Private Tuition',url:'https://academyone.com.au/'}}},
+    {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'首页',item:'https://academyone.com.au/'},{'@type':'ListItem',position:2,name:'导师团队',item:'https://academyone.com.au/zh/tutors/'},{'@type':'ListItem',position:3,name,item:canonical}]}
+  ];
+  const related=visibleTutors.filter(other=>other.id!==tutor.id&&other.group===tutor.group).slice(0,3);
+  const relatedHtml=related.map(other=>`<article class="level"><p class="eyebrow">${esc(other.zh.role)}</p><h3>${esc(firstName(other.zh.name))}</h3><p><strong>${esc(other.zh.qual)}</strong><br>${esc(other.zh.hook)}</p><a class="text-link" href="/zh/tutors/${esc(tutorSlugs.get(other.id))}/">查看简介 →</a></article>`).join('');
+  const groupLabel={english:'英语',maths:'数学',humanities:'人文'}[tutor.group]||'';
+  const body=`<section class="tutor-profile section-wide" data-tutor-id="${esc(tutor.id)}"><aside class="tutor-profile-facts"><dl><div><dt>授课科目</dt><dd data-field="subject">${esc(p.subject)}</dd></div><div><dt>学历</dt><dd data-field="qual">${esc(p.qual)}</dd></div><div><dt>授课形式</dt><dd>一对一或小班，Chatswood 校区或线上。当前可约时间请在咨询时确认。</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>咨询 <span data-field="name">${esc(name)}</span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">学生注册 →</a></div></aside><div class="tutor-profile-body"><h2>教学背景与方法</h2><p data-field="bio">${esc(p.bio)}</p><h2>部分教学成果</h2><p data-field="result">${esc(p.result)}</p></div></section>${related.length?`<section class="tutor-related section-wide"><h2>其他${groupLabel}导师</h2><div class="levels">${relatedHtml}</div></section>`:''}<p class="tutor-back section-wide"><a class="text-link" href="/zh/tutors/">← 全部导师</a></p>`;
+  return `<!doctype html><html lang="zh-Hans-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | Academy One</title><meta name="description" content="${esc(meta)}"><link rel="canonical" href="${canonical}"><link rel="alternate" hreflang="en-AU" href="${english}"><link rel="alternate" hreflang="zh-Hans-AU" href="${canonical}"><link rel="alternate" hreflang="x-default" href="${english}"><meta property="og:type" content="profile"><meta property="og:locale" content="zh_AU"><meta property="og:locale:alternate" content="en_AU"><meta property="og:title" content="${esc(title)} | Academy One"><meta property="og:description" content="${esc(meta)}"><meta property="og:url" content="${canonical}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body>${nav(`tutors/${slug}`)}<main><div class="breadcrumbs"><a href="/">首页</a> <span aria-hidden="true">/</span> <a href="/zh/tutors/">导师团队</a> <span aria-hidden="true">/</span> <span data-field="name">${esc(name)}</span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h1 data-field="name">${esc(name)}</h1><p data-field="hook">${esc(p.hook)}</p></section>${body}</main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
+}
+
+function tutorProfileTemplateHtml(){
+  return `<!doctype html><html lang="zh-Hans-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导师简介 | Academy One</title><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"></head><body>${nav('tutors')}<main><div class="breadcrumbs"><a href="/">首页</a> <span aria-hidden="true">/</span> <a href="/zh/tutors/">导师团队</a> <span aria-hidden="true">/</span> <span data-field="name"></span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow"></p><h1 data-field="name">正在加载导师简介…</h1><p data-field="hook"></p></section><section class="tutor-profile section-wide" data-tutor-template><aside class="tutor-profile-facts"><dl><div><dt>授课科目</dt><dd data-field="subject"></dd></div><div><dt>学历</dt><dd data-field="qual"></dd></div><div><dt>授课形式</dt><dd>一对一或小班，Chatswood 校区或线上。当前可约时间请在咨询时确认。</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>咨询 <span data-field="name"></span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">学生注册 →</a></div></aside><div class="tutor-profile-body"><h2>教学背景与方法</h2><p data-field="bio"></p><h2>部分教学成果</h2><p data-field="result"></p></div></section><p class="tutor-back section-wide"><a class="text-link" href="/zh/tutors/">← 全部导师</a></p></main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
+}
+
 function tutorDirectoryHtml(){
   const cards=managedContent.tutors.filter(tutor=>!tutor.hidden).map(tutor=>{
     const profile=tutor.zh;
     const displayName=firstName(profile.name);
-    return `<article class="profile-card" id="${esc(tutor.id)}"><p class="eyebrow">${esc(profile.role)} · ${esc(profile.tag||tutor.group)}</p><h2>${esc(displayName)}</h2><p class="profile-subject"><strong>授课科目：</strong>${esc(profile.subject)}</p><p>${esc(profile.hook)}</p><details><summary>查看完整简介</summary><h3>学历与教学经验</h3><p>${esc(profile.qual)}</p><p>${esc(profile.bio)}</p><h3>部分教学成果</h3><p>${esc(profile.result)}</p><p><strong>授课形式与当前时间：</strong>请在咨询时向 Academy One 确认。</p></details><a class="text-link" href="/contact/">咨询 ${esc(displayName)} →</a></article>`;
+    return `<article class="profile-card" id="${esc(tutor.id)}"><p class="eyebrow">${esc(profile.role)} · ${esc(profile.tag||tutor.group)}</p><h2>${esc(displayName)}</h2><p class="profile-subject"><strong>授课科目：</strong>${esc(profile.subject)}</p><p>${esc(profile.hook)}</p><p class="profile-links"><a class="text-link" href="/zh/tutors/${esc(tutorSlugs.get(tutor.id))}/">查看完整简介 →</a><a class="text-link" href="/contact/">咨询 ${esc(displayName)} →</a></p></article>`;
   }).join('');
   return standaloneHtml({slug:'tutors',title:'Chatswood 与线上导师团队',meta:'查看 Academy One 英语、数学与科学导师的中文简介、授课科目、学历和教学经验。',h1:'认识 Academy One 导师团队。',lede:'浏览目前公开并经过确认的导师资料。具体课程匹配、授课形式与时间会在咨询时确认。',body:`<section class="directory section-wide">${cards}</section>`});
 }
@@ -131,6 +168,14 @@ for(const page of sitePages){
   await mkdir(directory,{recursive:true});
   await writeFile(path.join(directory,'index.html'),servicePageHtml(page));
 }
+
+for(const tutor of visibleTutors){
+  const directory=path.join(root,'zh','tutors',tutorSlugs.get(tutor.id));
+  await mkdir(directory,{recursive:true});
+  await writeFile(path.join(directory,'index.html'),tutorProfileHtml(tutor));
+}
+await mkdir(path.join(root,'zh','tutors','profile'),{recursive:true});
+await writeFile(path.join(root,'zh','tutors','profile','index.html'),tutorProfileTemplateHtml());
 
 for(const [slug,html] of [['pricing',pricingHtml()],['tutors',tutorDirectoryHtml()]]){
   const directory=path.join(root,'zh',slug);

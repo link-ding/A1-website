@@ -69,6 +69,13 @@ http.createServer(async (incoming, outgoing) => {
     });
     outgoing.end(body);
   } catch {
+    const profileTemplate = url.pathname.match(/^\/(zh\/)?tutors\/[^/]+\/?$/);
+    if (profileTemplate) {
+      const body = await readFile(path.join(root, profileTemplate[1] ? 'zh/tutors/profile/index.html' : 'tutors/profile/index.html'));
+      outgoing.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      outgoing.end(body);
+      return;
+    }
     if (!url.pathname.startsWith('/api/')) {
       try {
         const body = await readFile(path.join(root, '404.html'));

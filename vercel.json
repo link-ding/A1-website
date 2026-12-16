@@ -39,6 +39,22 @@
     {
       "source": "/resources/atar-calculator/",
       "destination": "/atar-calculator.html"
+    },
+    {
+      "source": "/tutors/:slug",
+      "destination": "/tutors/profile/index.html"
+    },
+    {
+      "source": "/tutors/:slug/",
+      "destination": "/tutors/profile/index.html"
+    },
+    {
+      "source": "/zh/tutors/:slug",
+      "destination": "/zh/tutors/profile/index.html"
+    },
+    {
+      "source": "/zh/tutors/:slug/",
+      "destination": "/zh/tutors/profile/index.html"
     }
   ],
   "headers": [
