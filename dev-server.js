@@ -5,6 +5,7 @@ import login from './api/login.js';
 import logout from './api/logout.js';
 import session from './api/session.js';
 import content from './api/content.js';
+import { isMaintenanceOn, shouldServeMaintenance, maintenanceResponse } from './server/maintenance.js';
 
 const root = process.cwd();
 const port = Number(process.env.PORT || 4173);
@@ -39,6 +40,12 @@ function safeFilePath(pathname) {
 
 http.createServer(async (incoming, outgoing) => {
   const url = new URL(incoming.url, `http://127.0.0.1:${port}`);
+  if (isMaintenanceOn(process.env.MAINTENANCE_MODE) && shouldServeMaintenance(url.pathname)) {
+    const response = maintenanceResponse({ method: incoming.method, retryAfter: process.env.MAINTENANCE_RETRY_AFTER });
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
+    return;
+  }
   const handler = handlers[url.pathname];
   if (handler) {
     const chunks = [];
