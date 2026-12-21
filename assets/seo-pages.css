@@ -25,6 +25,9 @@ html[lang^=zh] .hero h1,html[lang^=zh] .section h2,html[lang^=zh] .related h2,ht
 .tutor-profile-body h2{margin:0 0 16px;color:var(--wine);font:400 clamp(24px,2.4vw,30px)/1.25 'Libre Baskerville',Georgia,serif}
 .tutor-profile-body p{max-width:42em;margin:0 0 44px;color:#3f3633;font-size:17px;line-height:1.85;white-space:pre-line}
 .tutor-profile-body p:last-child{margin-bottom:0}
+.tutor-section+.tutor-section{margin-top:44px;padding-top:40px;border-top:1px solid var(--line)}
+.tutor-section[hidden],.tutor-results-note[hidden]{display:none}
+.tutor-profile-body .tutor-results-note{margin:28px 0 0;color:var(--muted);font-size:14px;font-style:italic;line-height:1.6}
 .tutor-related h2{margin:0 0 24px;color:var(--wine);font:400 clamp(24px,2.4vw,30px)/1.25 'Libre Baskerville',Georgia,serif}
 .tutor-related .levels{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tutor-back{padding-top:0}

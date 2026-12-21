@@ -61,21 +61,12 @@ if(pricingPage){
           tr.append(label);
           row.values.forEach(value=>{
             const cell=document.createElement('td');
-            cell.textContent=value==null?(pageLanguage==='zh'?'暂不提供':'Not available'):`$${value}`;
+            cell.textContent=value==null?(pageLanguage==='zh'?'暂不提供':'Not available'):`$${value}${row.plus?'+':''}`;
             tr.append(cell);
           });
           return tr;
         });
         tables[index].replaceChildren(...rows);
-      });
-      const groups=pricingPage.querySelectorAll('.group-prices span');
-      ['english','mathematics'].forEach((subject,index)=>{
-        const amount=content.groupClasses[subject];
-        groups[index].replaceChildren(
-          document.createTextNode(pageLanguage==='zh'?`每节 1.5 小时课程约 $${amount}`:`Approx. $${amount} per 1.5-hour class`),
-          document.createElement('br'),
-          document.createTextNode(pageLanguage==='zh'?'仅限整套课程报名':'Package enrolment only')
-        );
       });
     })
     .catch(error=>console.error('Could not update pricing:',error));
@@ -83,11 +74,13 @@ if(pricingPage){
 
 const tutorFirstName=name=>String(name||'').replace(/^Dr\s+/i,'').trim().split(/\s+/)[0];
 function buildTutorSlugs(tutors){
-  const used=new Set();
+  // A tutor whose id is their first name keeps that URL; anyone else sharing the first name uses their id.
+  const base=tutor=>tutorFirstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const used=new Set(tutors.filter(tutor=>base(tutor)&&base(tutor)===String(tutor.id)).map(tutor=>String(tutor.id)));
   const slugs=new Map();
   for(const tutor of tutors){
-    let slug=tutorFirstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-    if(!slug||used.has(slug))slug=String(tutor.id);
+    let slug=base(tutor);
+    if(slug!==String(tutor.id)&&(!slug||used.has(slug)))slug=String(tutor.id);
     used.add(slug);
     slugs.set(tutor.id,slug);
   }
@@ -134,7 +127,8 @@ if(tutorProfile){
       const name=tutorFirstName(p.name);
       setField('name',name);
       setField('eyebrow',`${p.role} · ${p.tag||tutor.group}`);
-      ['hook','subject','qual','bio','result'].forEach(field=>setField(field,p[field]||''));
+      ['hook','role','subject','qual','bio','experience','approach','result'].forEach(field=>setField(field,p[field]||''));
+      document.querySelectorAll('[data-section]').forEach(element=>{element.hidden=!p[element.dataset.section];});
       if(isTemplate){
         document.title=`${name} | Academy One`;
         const switcher=document.querySelector('.language-switch');

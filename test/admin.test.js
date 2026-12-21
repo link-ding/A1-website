@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSession, credentialsAreValid, getSession, sessionCookie } from '../server/auth.js';
-import { defaultContent, validateContent } from '../server/content.js';
+import { defaultContent, migrateContent, validateContent } from '../server/content.js';
 import contentHandler from '../api/content.js';
 
 test('accepts both Academy One admin emails with the requested password', () => {
@@ -41,7 +41,7 @@ test('creates and verifies a signed session cookie', () => {
 
 test('validates bilingual tutors and prices', () => {
   const valid = validateContent(defaultContent);
-  assert.equal(valid.tutors.length, 14);
+  assert.equal(valid.tutors.length, 16);
   assert.equal(valid.tutors.at(-1).en.name, 'Ryan Mach');
   assert.equal(valid.tutors.at(-1).group, 'humanities');
   assert.equal(valid.groupClasses.english, 75);
@@ -82,7 +82,7 @@ test('migrates the previous visibility and fixed-price format', () => {
   const migrated = validateContent(legacy);
   assert.equal(migrated.tutors.find((tutor) => tutor.en.name === 'Kevin Zhang').hidden, true);
   assert.equal(migrated.pricing.english[0].labelEn, 'Academic Tutor');
-  assert.equal(migrated.pricing.humanitiesScience[0].labelEn, 'Junior Tutor');
+  assert.equal(migrated.pricing.humanitiesScience[0].labelEn, 'Senior Tutor');
   assert.deepEqual(migrated.pricing.economicsBusiness[0].values, [null, 110]);
 });
 
@@ -92,11 +92,11 @@ test('adds tutors introduced after content was last saved without touching saved
   saved.tutors[0].hidden = true;
   saved.tutors.push({ id: 'tutor-added-in-admin', group: 'maths', hidden: false, en: { name: 'Admin Tutor' }, zh: { name: '后台导师' } });
   const valid = validateContent(saved);
-  assert.equal(valid.tutors.length, 15);
+  assert.equal(valid.tutors.length, 17);
   assert.equal(valid.tutors[0].hidden, true);
   assert.equal(valid.tutors.at(-2).id, 'tutor-added-in-admin');
   assert.equal(valid.tutors.at(-1).id, 'ryan');
-  assert.equal(validateContent(valid).tutors.length, 15);
+  assert.equal(validateContent(valid).tutors.length, 17);
 });
 
 test('adds the Economics & Business Studies table to content saved before it existed', () => {
@@ -123,4 +123,37 @@ test('content endpoint blocks unauthenticated writes', async () => {
   });
   const response = await contentHandler.fetch(request);
   assert.equal(response.status, 401);
+});
+
+test('migrates content saved before the 2027 information pack', () => {
+  const saved = structuredClone(defaultContent);
+  saved.version = 3;
+  saved.tutors = saved.tutors.filter((tutor) => !['amber', 'ryan-you'].includes(tutor.id)).reverse();
+  const kevin = saved.tutors.find((tutor) => tutor.id === 'kevin');
+  kevin.en = { name: 'Kevin Z', role: 'Tutor in Charge', bio: 'Old biography', result: 'Old result' };
+  saved.tutors.find((tutor) => tutor.id === 'joshua').hidden = false;
+  saved.pricing.english[0].values = [95, 105];
+  saved.pricing.humanitiesScience = [{ id: 'junior', labelEn: 'Junior Tutor', labelZh: '初级导师', values: [85, 95] }];
+  saved.tutors.push({ id: 'tutor-added-in-admin', group: 'maths', hidden: false, en: { name: 'Admin Tutor' }, zh: { name: '后台导师' } });
+  const valid = validateContent(migrateContent(saved));
+  assert.equal(valid.version, 4);
+  assert.deepEqual(valid.tutors.slice(0, 3).map((tutor) => tutor.id), ['kevin', 'dr-yvonne', 'alexander']);
+  assert.ok(valid.tutors.some((tutor) => tutor.id === 'amber') && valid.tutors.some((tutor) => tutor.id === 'ryan-you'));
+  const migratedKevin = valid.tutors.find((tutor) => tutor.id === 'kevin');
+  assert.equal(migratedKevin.en.name, 'Kevin Z');
+  assert.equal(migratedKevin.en.role, 'Founder / Senior Tutor');
+  assert.match(migratedKevin.en.experience, /founded Academy One/);
+  assert.equal(valid.tutors.find((tutor) => tutor.id === 'joshua').hidden, true);
+  assert.equal(valid.tutors.at(-1).id, 'tutor-added-in-admin');
+  assert.deepEqual(valid.pricing.english[0].values, [100, 110]);
+  assert.equal(valid.pricing.english[1].plus, true);
+  assert.deepEqual(valid.pricing.humanitiesScience, [{ id: 'senior', labelEn: 'Senior Tutor', labelZh: '资深导师 Senior Tutor', values: [95, 105] }]);
+  const edited = structuredClone(valid);
+  edited.tutors[0].en.role = 'Edited after migration';
+  edited.tutors.find((tutor) => tutor.id === 'joshua').hidden = false;
+  edited.pricing.english[0].values = [105, 115];
+  const again = validateContent(migrateContent(edited));
+  assert.equal(again.tutors[0].en.role, 'Edited after migration');
+  assert.equal(again.tutors.find((tutor) => tutor.id === 'joshua').hidden, false);
+  assert.deepEqual(again.pricing.english[0].values, [105, 115]);
 });

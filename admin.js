@@ -4,10 +4,12 @@ const tutorFields = [
   ['tag', 'Category tag / 分类标签', 'input'],
   ['qual', 'Qualifications / 学历资质', 'input'],
   ['subjectShort', 'Short subjects / 简短科目', 'input'],
-  ['subject', 'Full subjects / 完整科目', 'textarea'],
-  ['hook', 'Introduction / 简介标题', 'textarea'],
-  ['bio', 'Biography / 个人介绍', 'textarea'],
-  ['result', 'Student results / 学生成绩', 'textarea']
+  ['subject', 'Subjects taught / 教授科目', 'textarea'],
+  ['hook', 'Card introduction / 卡片简介', 'textarea'],
+  ['bio', 'Education & qualifications / 学历与资质', 'textarea'],
+  ['experience', 'Teaching & professional experience / 教学与职业经历', 'textarea'],
+  ['approach', 'Teaching approach / 教学方法', 'textarea'],
+  ['result', 'Student achievements / 学生成绩', 'textarea']
 ];
 
 let content;
@@ -59,7 +61,7 @@ function markDirty() {
 function tutorField(tutor, language, [field, label, type]) {
   const value = tutor[language]?.[field] || '';
   const control = type === 'textarea'
-    ? `<textarea rows="${field === 'bio' ? 5 : 3}" data-tutor-id="${tutor.id}" data-lang="${language}" data-field="${field}">${escapeHtml(value)}</textarea>`
+    ? `<textarea rows="${['bio', 'experience', 'approach', 'result'].includes(field) ? 5 : 3}" data-tutor-id="${tutor.id}" data-lang="${language}" data-field="${field}">${escapeHtml(value)}</textarea>`
     : `<input type="text" data-tutor-id="${tutor.id}" data-lang="${language}" data-field="${field}" value="${escapeHtml(value)}"${field === 'name' ? ' required' : ''}>`;
   return `<label class="editor-field"><span>${label}</span>${control}</label>`;
 }

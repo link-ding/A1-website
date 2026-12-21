@@ -5,7 +5,9 @@ import defaultContentJson from '../data/default-content.json' with { type: 'json
 
 const BLOB_PREFIX = 'academy-one/content-';
 const localPath = path.join(process.cwd(), 'data', 'content.json');
-const tutorFields = ['name', 'role', 'tag', 'qual', 'subjectShort', 'subject', 'hook', 'bio', 'result'];
+const tutorFields = ['name', 'role', 'tag', 'qual', 'subjectShort', 'subject', 'hook', 'bio', 'experience', 'approach', 'result'];
+// Version 4 is the 2027 information pack: five profile sections per tutor.
+const CONTENT_VERSION = 4;
 const textLimits = {
   name: 100,
   role: 160,
@@ -15,7 +17,9 @@ const textLimits = {
   subject: 500,
   hook: 800,
   bio: 3000,
-  result: 2000
+  experience: 3000,
+  approach: 3000,
+  result: 3000
 };
 
 export const defaultContent = defaultContentJson;
@@ -73,13 +77,37 @@ function withNewDefaultTutors(saved) {
   return [...saved, ...defaultContent.tutors.filter((tutor) => !savedIds.has(tutor.id)).map(clone)];
 }
 
+// Saved content older than version 4 predates the 2027 information pack. Its
+// tutor text is replaced with the 2027 profiles (names, hidden flags and any
+// tutors added in the admin are kept), and tutors follow the pack's order.
+export function migrateContent(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  if (Number(input.version) >= CONTENT_VERSION || !Array.isArray(input.tutors)) return input;
+  const defaults = new Map(defaultContent.tutors.map((tutor, index) => [tutor.id, { tutor, index }]));
+  const tutors = withNewDefaultTutors(input.tutors).map((saved) => {
+    const match = defaults.get(saved?.id);
+    if (!match) return saved;
+    const next = clone(match.tutor);
+    // Tutors not in the 2027 information pack (hidden in defaults) are hidden once on migration.
+    next.hidden = Boolean(saved.hidden) || Boolean(match.tutor.hidden);
+    for (const language of ['en', 'zh']) {
+      if (saved[language]?.name) next[language].name = saved[language].name;
+    }
+    return next;
+  });
+  const position = (tutor) => defaults.get(tutor?.id)?.index ?? defaults.size;
+  tutors.sort((a, b) => position(a) - position(b));
+  // 2027 information pack rates replace earlier saved rates once.
+  return { ...input, version: CONTENT_VERSION, tutors, pricing: clone(defaultContent.pricing) };
+}
+
 function validateTutors(input) {
   const removedTutors = Array.isArray(input.removedTutors) ? input.removedTutors : [];
   const source = Array.isArray(input.tutors)
     ? withNewDefaultTutors(input.tutors)
     : defaultContent.tutors.map((tutor) => ({
         ...clone(tutor),
-        hidden: removedTutors.some(name => tutor.en.name === name || tutor.en.name.startsWith(`${name} `))
+        hidden: Boolean(tutor.hidden) || removedTutors.some(name => tutor.en.name === name || tutor.en.name.startsWith(`${name} `))
       }));
   if (source.length > 100) throw new Error('A maximum of 100 tutors is allowed.');
   const used = new Set();
@@ -111,7 +139,8 @@ function validatePricing(input) {
         id: id(row.id || row.key, row.labelEn || legacyDefault?.labelEn || `row-${index + 1}`, used),
         labelEn: text(row.labelEn ?? legacyDefault?.labelEn, 'name', true),
         labelZh: text(row.labelZh ?? legacyDefault?.labelZh, 'name', true),
-        values: row.values.slice(0, 2).map((value) => validPrice(value, true))
+        values: row.values.slice(0, 2).map((value) => validPrice(value, true)),
+        ...(row.plus === true ? { plus: true } : {})
       };
     });
   }
@@ -121,7 +150,7 @@ function validatePricing(input) {
 export function validateContent(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid content payload.');
   return {
-    version: 3,
+    version: CONTENT_VERSION,
     tutors: validateTutors(input),
     pricing: validatePricing(input),
     groupClasses: {
@@ -136,7 +165,7 @@ export function validateContent(input) {
 
 async function readLocalContent() {
   try {
-    return validateContent(JSON.parse(await readFile(localPath, 'utf8')));
+    return validateContent(migrateContent(JSON.parse(await readFile(localPath, 'utf8'))));
   } catch {
     return clone(defaultContent);
   }
@@ -155,7 +184,7 @@ export async function readContent() {
   if (!latest) return clone(defaultContent);
   const result = await get(latest.pathname, { access: 'private', useCache: false });
   if (result?.statusCode !== 200) throw new Error('Could not read saved website content.');
-  return validateContent(await new Response(result.stream).json());
+  return validateContent(migrateContent(await new Response(result.stream).json()));
 }
 
 export async function writeContent(input) {

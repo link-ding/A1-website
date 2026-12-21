@@ -14,9 +14,10 @@ test('public tutor pages show first names only', () => {
 });
 
 for (const page of ['Academy One.dc.html', 'index.html']) {
-  test(`${page} limits tutor and timetable display names to first names`, () => {
+  test(`${page} limits tutor display names to first names`, () => {
     const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
     assert.match(html, /name: this\.firstName\(tutor\.en\.name\)/);
-    assert.match(html, /tutor: this\.firstName\(c\.tutor\)/);
+    // The 2027 timetable lists classes by year level, with no tutor names.
+    assert.doesNotMatch(html, /\{\{ c\.tutor \}\}/);
   });
 }

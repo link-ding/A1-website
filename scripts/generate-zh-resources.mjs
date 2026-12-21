@@ -42,11 +42,13 @@ function standaloneHtml({slug,title,meta,h1,lede,body}){
 }
 
 function buildTutorSlugs(tutors){
-  const used=new Set();
+  // A tutor whose id is their first name keeps that URL; anyone else sharing the first name uses their id.
+  const base=tutor=>firstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  const used=new Set(tutors.filter(tutor=>base(tutor)&&base(tutor)===String(tutor.id)).map(tutor=>String(tutor.id)));
   const slugs=new Map();
   for(const tutor of tutors){
-    let slug=firstName(tutor.en?.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
-    if(!slug||used.has(slug))slug=String(tutor.id);
+    let slug=base(tutor);
+    if(slug!==String(tutor.id)&&(!slug||used.has(slug)))slug=String(tutor.id);
     used.add(slug);
     slugs.set(tutor.id,slug);
   }
@@ -54,6 +56,15 @@ function buildTutorSlugs(tutors){
 }
 const tutorSlugs=buildTutorSlugs(managedContent.tutors);
 const visibleTutors=managedContent.tutors.filter(tutor=>!tutor.hidden);
+
+const tutorSections=[['bio','学历与资质'],['subject','教授科目'],['experience','教学与职业经历'],['approach','教学方法'],['result','学生成绩']];
+const tutorResultsNote='学生成绩因起点、出勤、投入程度与持续努力而异。';
+function tutorBodyHtml(p={}){
+  return `<div class="tutor-profile-body">${tutorSections.map(([field,heading])=>`<section class="tutor-section" data-section="${field}"${p[field]?'':' hidden'}><h2>${heading}</h2><p data-field="${field}">${esc(p[field]||'')}</p></section>`).join('')}<p class="tutor-results-note" data-section="result"${p.result?'':' hidden'}>${tutorResultsNote}</p></div>`;
+}
+function tutorFactsHtml(p={},name=''){
+  return `<aside class="tutor-profile-facts"><dl><div><dt>导师等级</dt><dd data-field="role">${esc(p.role||'')}</dd></div><div><dt>资历</dt><dd data-field="qual">${esc(p.qual||'')}</dd></div><div><dt>授课形式</dt><dd>一对一或小班，Chatswood 校区或线上。当前可约时间请在咨询时确认。</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>咨询 <span data-field="name">${esc(name)}</span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">学生注册 →</a></div></aside>`;
+}
 
 function tutorProfileHtml(tutor){
   const p=tutor.zh;
@@ -70,12 +81,12 @@ function tutorProfileHtml(tutor){
   const related=visibleTutors.filter(other=>other.id!==tutor.id&&other.group===tutor.group).slice(0,3);
   const relatedHtml=related.map(other=>`<article class="level"><p class="eyebrow">${esc(other.zh.role)}</p><h3>${esc(firstName(other.zh.name))}</h3><p><strong>${esc(other.zh.qual)}</strong><br>${esc(other.zh.hook)}</p><a class="text-link" href="/zh/tutors/${esc(tutorSlugs.get(other.id))}/">查看简介 →</a></article>`).join('');
   const groupLabel={english:'英语',maths:'数学',humanities:'人文'}[tutor.group]||'';
-  const body=`<section class="tutor-profile section-wide" data-tutor-id="${esc(tutor.id)}"><aside class="tutor-profile-facts"><dl><div><dt>授课科目</dt><dd data-field="subject">${esc(p.subject)}</dd></div><div><dt>学历</dt><dd data-field="qual">${esc(p.qual)}</dd></div><div><dt>授课形式</dt><dd>一对一或小班，Chatswood 校区或线上。当前可约时间请在咨询时确认。</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>咨询 <span data-field="name">${esc(name)}</span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">学生注册 →</a></div></aside><div class="tutor-profile-body"><h2>教学背景与方法</h2><p data-field="bio">${esc(p.bio)}</p><h2>部分教学成果</h2><p data-field="result">${esc(p.result)}</p></div></section>${related.length?`<section class="tutor-related section-wide"><h2>其他${groupLabel}导师</h2><div class="levels">${relatedHtml}</div></section>`:''}<p class="tutor-back section-wide"><a class="text-link" href="/zh/tutors/">← 全部导师</a></p>`;
+  const body=`<section class="tutor-profile section-wide" data-tutor-id="${esc(tutor.id)}">${tutorFactsHtml(p,name)}${tutorBodyHtml(p)}</section>${related.length?`<section class="tutor-related section-wide"><h2>其他${groupLabel}导师</h2><div class="levels">${relatedHtml}</div></section>`:''}<p class="tutor-back section-wide"><a class="text-link" href="/zh/tutors/">← 全部导师</a></p>`;
   return `<!doctype html><html lang="zh-Hans-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} | Academy One</title><meta name="description" content="${esc(meta)}"><link rel="canonical" href="${canonical}"><link rel="alternate" hreflang="en-AU" href="${english}"><link rel="alternate" hreflang="zh-Hans-AU" href="${canonical}"><link rel="alternate" hreflang="x-default" href="${english}"><meta property="og:type" content="profile"><meta property="og:locale" content="zh_AU"><meta property="og:locale:alternate" content="en_AU"><meta property="og:title" content="${esc(title)} | Academy One"><meta property="og:description" content="${esc(meta)}"><meta property="og:url" content="${canonical}"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"><script type="application/ld+json">${JSON.stringify(schema)}</script></head><body>${nav(`tutors/${slug}`)}<main><div class="breadcrumbs"><a href="/">首页</a> <span aria-hidden="true">/</span> <a href="/zh/tutors/">导师团队</a> <span aria-hidden="true">/</span> <span data-field="name">${esc(name)}</span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow">${esc(p.role)} · ${esc(p.tag||tutor.group)}</p><h1 data-field="name">${esc(name)}</h1><p data-field="hook">${esc(p.hook)}</p></section>${body}</main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
 }
 
 function tutorProfileTemplateHtml(){
-  return `<!doctype html><html lang="zh-Hans-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导师简介 | Academy One</title><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"></head><body>${nav('tutors')}<main><div class="breadcrumbs"><a href="/">首页</a> <span aria-hidden="true">/</span> <a href="/zh/tutors/">导师团队</a> <span aria-hidden="true">/</span> <span data-field="name"></span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow"></p><h1 data-field="name">正在加载导师简介…</h1><p data-field="hook"></p></section><section class="tutor-profile section-wide" data-tutor-template><aside class="tutor-profile-facts"><dl><div><dt>授课科目</dt><dd data-field="subject"></dd></div><div><dt>学历</dt><dd data-field="qual"></dd></div><div><dt>授课形式</dt><dd>一对一或小班，Chatswood 校区或线上。当前可约时间请在咨询时确认。</dd></div></dl><div class="tutor-profile-actions"><a class="button" href="/contact/"><span>咨询 <span data-field="name"></span></span></a><a class="text-link" href="${register}" target="_blank" rel="noopener">学生注册 →</a></div></aside><div class="tutor-profile-body"><h2>教学背景与方法</h2><p data-field="bio"></p><h2>部分教学成果</h2><p data-field="result"></p></div></section><p class="tutor-back section-wide"><a class="text-link" href="/zh/tutors/">← 全部导师</a></p></main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
+  return `<!doctype html><html lang="zh-Hans-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导师简介 | Academy One</title><meta name="robots" content="noindex"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/seo-pages.css"></head><body>${nav('tutors')}<main><div class="breadcrumbs"><a href="/">首页</a> <span aria-hidden="true">/</span> <a href="/zh/tutors/">导师团队</a> <span aria-hidden="true">/</span> <span data-field="name"></span></div><section class="page-intro tutor-intro"><p class="eyebrow" data-field="eyebrow"></p><h1 data-field="name">正在加载导师简介…</h1><p data-field="hook"></p></section><section class="tutor-profile section-wide" data-tutor-template>${tutorFactsHtml()}${tutorBodyHtml()}</section><p class="tutor-back section-wide"><a class="text-link" href="/zh/tutors/">← 全部导师</a></p></main>${footer()}<script src="/assets/seo-pages.js" defer></script></body></html>`;
 }
 
 function tutorDirectoryHtml(){
@@ -88,9 +99,8 @@ function tutorDirectoryHtml(){
 }
 
 function pricingHtml(){
-  const table=(heading,rows)=>`<section class="price-block"><h2>${heading}</h2><p class="price-block-note">每小时价格 · 每节课至少 1.5 小时</p><div class="price-scroll"><table><thead><tr><th>导师类别</th><th>Years 7–10<br>每小时</th><th>Years 11–12<br>每小时</th></tr></thead><tbody>${rows.map(row=>`<tr><th>${esc(row.labelZh)}</th>${row.values.slice(0,2).map(value=>`<td>${value==null?'暂不提供':`$${value}`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
-  const group=managedContent.groupClasses;
-  const body=`<div class="section-wide pricing-page">${table('英语辅导',managedContent.pricing.english)}${table('数学辅导',managedContent.pricing.maths)}${table('人文与科学辅导',managedContent.pricing.humanitiesScience)}${table('经济与商业研究辅导',managedContent.pricing.economicsBusiness)}<section class="price-block"><h2>小班课程 Package</h2><div class="group-prices"><p><strong>英语</strong><span>每节 1.5 小时约 $${group.english}<br>仅按完整 package 报名</span></p><p><strong>数学</strong><span>每节 1.5 小时约 $${group.mathematics}<br>仅按完整 package 报名</span></p></div><p class="group-note">每节课价格为折算后的约数。所有小班课程均按完整 package 出售，不提供单节购买。请<a href="/contact/">联系我们</a>确认当前课程表、package 周数和总费用。</p></section><p class="fine-print">所有一对一价格均为每小时价格，每节课最低时长为 1.5 小时。价格适用于整学期报名。缺课、退款和课时抵扣规则请查看<a href="/credit">相关政策</a>。</p></div>`;
+  const table=(heading,rows)=>`<section class="price-block"><h2>${heading}</h2><p class="price-block-note">每小时价格 · 每节课至少 1.5 小时</p><div class="price-scroll"><table><thead><tr><th>导师类别</th><th>Years 7–10<br>每小时</th><th>Years 11–12<br>每小时</th></tr></thead><tbody>${rows.map(row=>`<tr><th>${esc(row.labelZh)}</th>${row.values.slice(0,2).map(value=>`<td>${value==null?'暂不提供':`$${value}${row.plus?'+':''}`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+  const body=`<div class="section-wide pricing-page">${table('英语辅导',managedContent.pricing.english)}${table('数学辅导',managedContent.pricing.maths)}${table('理科辅导',managedContent.pricing.humanitiesScience)}${table('人文辅导',managedContent.pricing.economicsBusiness)}<section class="price-block"><h2>小班课</h2><div class="group-prices"><p><strong>英文</strong><span>每学期 $750<br>每周 90 分钟</span></p></div><p class="group-note">7–10 年级。请查看 <a href="/timetable">2027 年 Term 1 课程表</a>。预订前请联系行政团队，确认适用的导师类别、课时长度、可上课时间及整学期费用。</p></section><p class="fine-print">所有一对一价格均为每小时价格，每节课最低时长为 1.5 小时。价格适用于整学期报名。缺课、退款和课时抵扣规则请查看<a href="/credit">相关政策</a>。</p></div>`;
   return standaloneHtml({slug:'pricing',title:'2027 年的价目表',meta:'Academy One 2027 年英语、数学、人文与科学一对一辅导费用及 Chatswood 小班 package 价格。',h1:'2027 年的价目表',lede:'',body});
 }
 
