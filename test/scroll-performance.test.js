@@ -10,8 +10,9 @@ for (const page of ['Academy One.dc.html', 'index.html']) {
     assert.ok(start !== -1 && end !== -1);
     const animation = html.slice(start, end);
     const elements = [
-      { dataset: { countup: '99.85', decimals: '2' }, textContent: '0.00' },
-      ...['98', '91', '92'].map(countup => ({ dataset: { countup }, textContent: '0' }))
+      { dataset: { countup: '99.75', decimals: '2' }, textContent: '0.00' },
+      { dataset: { countup: '97.25', decimals: '2' }, textContent: '0.00' },
+      ...['91', '92'].map(countup => ({ dataset: { countup }, textContent: '0' }))
     ];
     const frames = [];
     const run = new Function('performance', 'document', 'requestAnimationFrame', `return function() { ${animation} }`)(
@@ -22,10 +23,10 @@ for (const page of ['Academy One.dc.html', 'index.html']) {
     run();
 
     frames.shift()(800);
-    assert.deepEqual(elements.map(element => element.textContent), ['87.37', 86, 80, 81]);
+    assert.deepEqual(elements.map(element => element.textContent), ['87.28', '85.09', 80, 81]);
 
     frames.shift()(1600);
-    assert.deepEqual(elements.map(element => element.textContent), ['99.85', 98, 91, 92]);
+    assert.deepEqual(elements.map(element => element.textContent), ['99.75', '97.25', 91, 92]);
   });
 
   test(`${page} renders final stats before optional animation starts`, () => {

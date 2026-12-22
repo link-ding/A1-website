@@ -522,20 +522,20 @@
     <section class="ao-results-summary" style="max-width:1180px;margin:0 auto;padding:0 24px">
       <div class="ao-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1px;margin-top:56px;background:#E3DAD0;border:1px solid #E3DAD0;border-radius:12px;overflow:hidden">
         <div style="background:#FFFCF7;padding:26px 24px">
-          <p style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-size:40px;line-height:1;font-weight:700;color:#9C2A2B"><span data-countup="99.85" data-decimals="2">{{ statAtar }}</span></p>
-          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">2025 届最高 ATAR（Knox 学生）</span><span style="display:{{ eb }}">Highest ATAR, 2025 cohort (Knox student)</span></p>
+          <p style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-size:40px;line-height:1;font-weight:700;color:#9C2A2B"><span data-countup="99.75" data-decimals="2">{{ statAtar }}</span></p>
+          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">最高 ATAR（2026）</span><span style="display:{{ eb }}">Highest ATAR produced (2026)</span></p>
         </div>
         <div style="background:#FFFCF7;padding:26px 24px">
-          <p style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-size:40px;line-height:1;font-weight:700;color:#9C2A2B"><span data-countup="98">{{ statMedian }}</span></p>
-          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">一位资深导师所教学生的 ATAR 中位数</span><span style="display:{{ eb }}">median ATAR among a senior tutor's students</span></p>
+          <p style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-size:40px;line-height:1;font-weight:700;color:#9C2A2B"><span data-countup="97.25" data-decimals="2">{{ statMedian }}</span></p>
+          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">ATAR 中位数</span><span style="display:{{ eb }}">Median ATAR</span></p>
         </div>
         <div style="background:#FFFCF7;padding:26px 24px">
           <p style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-size:40px;line-height:1;font-weight:700;color:#9C2A2B"><span data-countup="91">{{ statMaths }}</span></p>
-          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">2025 年 Advanced 数学学生成绩中位数（Band 6）</span><span style="display:{{ eb }}">median mark for Maths Advanced students, 2025 (Band 6)</span></p>
+          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">Maths Advanced 成绩中位数</span><span style="display:{{ eb }}">Median Maths Advanced mark</span></p>
         </div>
         <div style="background:#FFFCF7;padding:26px 24px">
           <p style="margin:0;font-family:'Libre Baskerville',Georgia,serif;font-size:40px;line-height:1;font-weight:700;color:#9C2A2B"><span data-countup="92">{{ statEnglish }}</span></p>
-          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">英文 Advanced 学生分数中位数（Band 6）</span><span style="display:{{ eb }}">Median mark for English Advanced students (Band 6)</span></p>
+          <p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#5C534E"><span style="display:{{ zb }}">英文成绩中位数</span><span style="display:{{ eb }}">Median English mark</span></p>
         </div>
       </div>
     </section>
@@ -1300,8 +1300,8 @@ class Component extends DCLogic {
     ].filter(([field]) => active[field]).map(([field, label]) => ({ label, text: active[field], className: 'ao-modal-section ao-modal-section-' + field })) : [];
     const progress = this.state.statsProgress;
     return {
-      statAtar: (99.85 * progress).toFixed(2),
-      statMedian: Math.round(98 * progress),
+      statAtar: (99.75 * progress).toFixed(2),
+      statMedian: (97.25 * progress).toFixed(2),
       statMaths: Math.round(91 * progress),
       statEnglish: Math.round(92 * progress),
       zi: zh ? 'inline' : 'none',
